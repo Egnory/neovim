@@ -1,0 +1,29 @@
+name: Build tree-sitter CLI (static musl)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Build in Alpine
+        run: |
+          set -euxo pipefail
+          docker run --rm -v "$PWD:/work" -w /work alpine:3.23 sh -euxc '
+            apk add --no-cache build-base cargo git rust
+            git clone --depth 1 --branch v0.27.3 https://github.com/tree-sitter/tree-sitter.git
+            cd tree-sitter
+            cargo build --release --locked --bin tree-sitter
+            cp target/release/tree-sitter /work/tree-sitter-cli
+            if readelf -l /work/tree-sitter-cli | grep -q INTERP; then
+              echo "ERROR: binary is not static" >&2
+              exit 1
+            fi
+            /work/tree-sitter-cli --version
+          '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tree-sitter-cli-linux-musl
+          path: tree-sitter-cli
