@@ -1,0 +1,124 @@
+name: Build Neovim for OpenWrt
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # daily 02:17 UTC = 10:17 UTC+8
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if upstream master has not changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neovim-openwrt-feed
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      skip: ${{ steps.build.outputs.skip }}
+
+    steps:
+      - name: Checkout packaging repository
+        uses: actions/checkout@v4
+
+      # Rolling cache: source repo + bundled deps (.deps) + CMake build tree.
+      # The newest entry is restored via restore-keys; a fresh one is saved
+      # only when something was actually rebuilt.
+      - name: Restore incremental build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache
+          key: nvim-openwrt-v1-${{ github.run_id }}
+          restore-keys: |
+            nvim-openwrt-v1-
+
+      - name: Sync upstream and build (incremental)
+        id: build
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          mkdir -p .cache
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -v "$GITHUB_OUTPUT:/github_output" \
+            -e GITHUB_OUTPUT=/github_output \
+            -e FORCE="$FORCE" \
+            -w /work \
+            alpine:3.23 \
+            sh /work/.github/scripts/build.sh
+
+      - name: Save incremental build cache
+        if: steps.build.outputs.skip != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache
+          key: nvim-openwrt-v1-${{ github.run_id }}
+
+      - name: Upload build output
+        if: steps.build.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: neovim-openwrt
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: build
+    if: needs.build.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout packaging repository
+        uses: actions/checkout@v4
+
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: neovim-openwrt
+          path: dist/
+
+      - name: Install owfeed
+        uses: owfeed/owfeed/setup@v0.5.9
+
+      - name: Build, sign and check feed
+        run: |
+          set -euo pipefail
+          owfeed lock --update
+          owfeed build
+          owfeed sign
+          owfeed index
+          owfeed publish
+        env:
+          OWFEED_SIGN_KEY: ${{ secrets.OWFEED_SIGN_KEY }}
+          SOURCE_DATE_EPOCH: "1700000000"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/
+
+      - name: Deploy feed
+        id: deployment
+        uses: actions/deploy-pages@v4

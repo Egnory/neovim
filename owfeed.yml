@@ -1,0 +1,21 @@
+version: 1
+
+feed:
+  name: egnory
+  url: https://egnory.github.io/neovim
+  title: Egnory OpenWrt feed
+  maintainer: "Egnory <275761323@qq.com>"
+  license: Apache-2.0
+  homepage: https://github.com/Egnory/neovim
+
+publish:
+  - target: github-pages
+
+packages:
+  - name: neovim
+    build: mkpkg
+    arch: x86_64
+    version-from: file:./dist/VERSION
+    files: ./dist/root
+    description: "Vim-fork focused on extensibility and usability (upstream master, static musl build)"
+    url: https://github.com/neovim/neovim
