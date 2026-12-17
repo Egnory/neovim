@@ -17,4 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-        run: gh run delete "$RUN_ID" --repo "$GITHUB_REPOSITORY"
+        run: |
+          # Keep the failed run around for a few minutes so its logs can be
+          # inspected, then remove it.
+          sleep 300
+          gh run delete "$RUN_ID" --repo "$GITHUB_REPOSITORY"
