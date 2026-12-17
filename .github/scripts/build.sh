@@ -11,7 +11,7 @@ apk add --no-cache \
   gettext-tiny-dev \
   git \
   linux-headers \
-  zig
+  xz
 
 export CMAKE_BUILD_PARALLEL_LEVEL="$(nproc)"
 SRC=/work/.cache/nvim-src
@@ -49,6 +49,29 @@ fi
 
 echo "skip=false" >> "$GITHUB_OUTPUT"
 echo "sha=$NEW" >> "$GITHUB_OUTPUT"
+
+# 2b. Zig is required by the bundled ghostty dependency. Alpine's zig is too old,
+#     so fetch the version upstream asks for and keep it (plus zig's package cache)
+#     in the Actions cache.
+ZIG_VERSION=""
+if [ -f "$SRC/build.zig.zon" ]; then
+  ZIG_VERSION="$(sed -n 's/.*minimum_zig_version = "\(.*\)".*/\1/p' "$SRC/build.zig.zon" | head -n 1)"
+fi
+[ -n "$ZIG_VERSION" ] || ZIG_VERSION="0.17.0"
+ZIG_DIR="/work/.cache/zig/$ZIG_VERSION"
+if [ ! -x "$ZIG_DIR/zig" ]; then
+  echo "Installing Zig $ZIG_VERSION"
+  rm -rf "$ZIG_DIR" /tmp/zig-extract
+  mkdir -p "$ZIG_DIR" /tmp/zig-extract
+  curl -fsSL -o /tmp/zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+  tar -xJf /tmp/zig.tar.xz -C /tmp/zig-extract
+  ZIGBIN="$(find /tmp/zig-extract -maxdepth 2 -type f -name zig | head -n 1)"
+  cp -a "$(dirname "$ZIGBIN")/." "$ZIG_DIR/"
+  rm -rf /tmp/zig-extract /tmp/zig.tar.xz
+fi
+export PATH="$ZIG_DIR:$PATH"
+export ZIG_GLOBAL_CACHE_DIR=/work/.cache/zig-global
+zig version
 
 # 3. Incremental build: bundled deps live in .deps, objects in build/, both cached.
 cd "$SRC"
