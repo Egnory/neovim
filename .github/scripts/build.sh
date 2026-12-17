@@ -103,8 +103,9 @@ else
   ldd dist/root/usr/bin/nvim 2>&1 || true
 fi
 
-# 6. Version: date makes it increase daily; apk needs a leading digit.
+# 6. Version: apk only allows a dot between numeric parts; "~" is apk's
+#    commit-hash suffix, so the hash goes there.
 DATE="$(date -u +%Y%m%d)"
 SHA12="$(printf '%s' "$NEW" | cut -c1-12)"
-printf '0_git%s.%s-r1\n' "$DATE" "$SHA12" > dist/VERSION
+printf '0_git%s~%s-r1\n' "$DATE" "$SHA12" > dist/VERSION
 echo "Built neovim $(cat dist/VERSION) from $NEW"

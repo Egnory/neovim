@@ -1,0 +1,20 @@
+name: Cleanup failed runs
+
+on:
+  workflow_run:
+    workflows: ["Build Neovim for OpenWrt"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  delete-failed-run:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Delete failed run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh run delete "$RUN_ID" --repo "$GITHUB_REPOSITORY"
