@@ -94,18 +94,19 @@ rm -rf dist/root/usr/share/man \
        dist/root/usr/share/locale
 strip --strip-all dist/root/usr/bin/nvim
 
-# 5. Sanity check: it runs, and it is statically linked.
+# 5. Sanity check: it runs, and it has no dynamic loader (static ELF).
 dist/root/usr/bin/nvim --version | head -n 3
-if ldd dist/root/usr/bin/nvim 2>&1 | grep -qi "not a dynamic"; then
-  echo "Static binary OK"
-else
-  echo "WARNING: nvim does not look statically linked:" >&2
-  ldd dist/root/usr/bin/nvim 2>&1 || true
+if readelf -l dist/root/usr/bin/nvim | grep -q INTERP; then
+  echo "ERROR: nvim is dynamically linked; a static build is required" >&2
+  exit 1
 fi
+echo "Static binary OK"
 
-# 6. Version: apk only allows a dot between numeric parts; "~" is apk's
-#    commit-hash suffix, so the hash goes there.
+# 6. Version: apk allows a dot only between numeric parts and OpenWrt has
+#    trouble with "~" in package filenames, so encode the commit hash as a
+#    decimal "_p" suffix after the date.
 DATE="$(date -u +%Y%m%d)"
 SHA12="$(printf '%s' "$NEW" | cut -c1-12)"
-printf '0_git%s~%s-r1\n' "$DATE" "$SHA12" > dist/VERSION
+SHA_DEC="$((0x$SHA12))"
+printf '0_git%s_p%s-r1\n' "$DATE" "$SHA_DEC" > dist/VERSION
 echo "Built neovim $(cat dist/VERSION) from $NEW"
