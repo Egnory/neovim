@@ -75,6 +75,9 @@ zig version
 
 # 3. Incremental build: bundled deps live in .deps, objects in build/, both cached.
 cd "$SRC"
+# Stop tools in .deps (ghostty's zig build) from discovering the enclosing neovim
+# git repo: a tag on neovim's HEAD makes ghostty's version check panic.
+export GIT_CEILING_DIRECTORIES="$SRC/.deps"
 make CMAKE_BUILD_TYPE=Release \
   CMAKE_EXTRA_FLAGS="-DSTATIC_BUILD=1 -DCMAKE_INSTALL_PREFIX=/usr"
 
