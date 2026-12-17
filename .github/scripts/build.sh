@@ -10,7 +10,8 @@ apk add --no-cache \
   curl \
   gettext-tiny-dev \
   git \
-  linux-headers
+  linux-headers \
+  zig
 
 export CMAKE_BUILD_PARALLEL_LEVEL="$(nproc)"
 SRC=/work/.cache/nvim-src
