@@ -51,6 +51,7 @@ jobs:
             -v "$GITHUB_OUTPUT:/github_output" \
             -e GITHUB_OUTPUT=/github_output \
             -e FORCE="$FORCE" \
+            -e REVISION="${{ github.run_number }}" \
             -w /work \
             alpine:3.23 \
             sh /work/.github/scripts/build.sh
@@ -97,6 +98,10 @@ jobs:
 
       - name: Install owfeed
         uses: owfeed/owfeed/setup@v0.5.9
+
+      # upload-artifact does not preserve unix file modes.
+      - name: Restore executable bit on nvim
+        run: chmod 755 dist/root/usr/bin/nvim
 
       - name: Build, sign and check feed
         run: |

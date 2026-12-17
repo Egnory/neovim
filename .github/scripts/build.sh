@@ -108,5 +108,5 @@ echo "Static binary OK"
 DATE="$(date -u +%Y%m%d)"
 SHA12="$(printf '%s' "$NEW" | cut -c1-12)"
 SHA_DEC="$((0x$SHA12))"
-printf '0_git%s_p%s-r1\n' "$DATE" "$SHA_DEC" > dist/VERSION
+printf '0_git%s_p%s-r%s\n' "$DATE" "$SHA_DEC" "${REVISION:-1}" > dist/VERSION
 echo "Built neovim $(cat dist/VERSION) from $NEW"
